@@ -74,6 +74,26 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: enterprise-rabbitmq
+    hostname: enterprise-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: appuser
+      RABBITMQ_DEFAULT_PASS: local-dev-password
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
 volumes:
   grafana-data:
     external: true
@@ -82,3 +102,4 @@ volumes:
   postgres_data:
     external: true
     name: 9b334d28b8372e02c395a0219181783ef7cd5d7fe1f8eea3a3530fccc741c76d
+  rabbitmq_data:
