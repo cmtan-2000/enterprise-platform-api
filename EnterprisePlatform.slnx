@@ -1,9 +1,11 @@
 <Solution>
   <Project Path="EnterprisePlatform.Api/EnterprisePlatform.Api.csproj" />
   <Project Path="EnterprisePlatform.Application/EnterprisePlatform.Application.csproj" />
+  <Project Path="EnterprisePlatform.Contracts/EnterprisePlatform.Contracts.csproj" />
   <Project Path="EnterprisePlatform.Domain/EnterprisePlatform.Domain.csproj" />
   <Project Path="EnterprisePlatform.Infrastructure/EnterprisePlatform.Infrastructure.csproj" />
   <Project Path="EnterprisePlatform.IntegrationTests/EnterprisePlatform.IntegrationTests.csproj" />
   <Project Path="EnterprisePlatform.Migrator/EnterprisePlatform.Migrator.csproj" />
   <Project Path="EnterprisePlatform.UnitTests/EnterprisePlatform.UnitTests.csproj" />
+  <Project Path="EnterprisePlatform.Worker/EnterprisePlatform.Worker.csproj" />
 </Solution>

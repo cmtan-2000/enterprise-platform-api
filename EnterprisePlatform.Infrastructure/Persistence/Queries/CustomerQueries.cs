@@ -24,10 +24,15 @@ namespace EnterprisePlatform.Infrastructure.Persistence.Queries
             _cursorSerializer = cursorSerializer;
         }
 
+        public async Task<int> GetNumberAsync()
+        {
+            await Task.Delay(1000);
+            return 10;
+        }
 
         public async Task<GetCustomersResult> GetCustomersAsync(GetCustomersQuery request, CancellationToken cancellationToken)
         {
-            IQueryable<Customer> query;
+            IQueryable<Customer> query;    // int
 
             using (var activity = ApplicationActivitySource.Source.StartActivity("Customers.PrepareQuery"))
             {
@@ -72,6 +77,12 @@ namespace EnterprisePlatform.Infrastructure.Persistence.Queries
                         (x.CreatedAt == cursor.CreatedAt &&
                          x.Id.CompareTo(cursor.Id) < 0));
                 }
+            }
+
+            if (request.Search is not null)
+            {
+                query = query
+                    .Where(x => x.FirstName == request.Search || x.LastName == request.Search);
             }
 
             List<CustomerListItem> items;

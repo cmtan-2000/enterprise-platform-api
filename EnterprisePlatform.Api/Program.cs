@@ -7,6 +7,13 @@ using OpenTelemetry.Trace;
 using OpenTelemetry.Resources;
 using Npgsql;
 using OpenTelemetry.Metrics;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using MassTransit;
+using EnterprisePlatform.Infrastructure.Persistence;
+using EnterprisePlatform.Contracts.Customers;
+using EnterprisePlatform.Application.Abstractions.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 var otlpEndpoint = builder.Configuration["OpenTelemetry:OtlpEndpoint"] ?? "http://localhost:4317";
@@ -70,6 +77,83 @@ builder.Services.AddStackExchangeRedisCache(options =>      //  Redis + IDistrib
     options.InstanceName = "EnterprisePlatform:";
 });
 builder.Services.AddHybridCache();  //  HybridCache
+builder.Services
+    .AddAuthentication(
+        JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+
+                ValidIssuer = builder.Configuration[
+                    "Jwt:Issuer"],
+
+                ValidAudience = builder.Configuration[
+                    "Jwt:Audience"],
+
+                IssuerSigningKey = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(
+                        builder.Configuration[
+                            "Jwt:Key"]!))
+            };
+    });
+
+builder.Services.AddAuthorization();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontendPolicy", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:4200")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
+var rabbitMqHost =
+    builder.Configuration["RabbitMq:Host"] ?? "localhost";
+
+var rabbitMqVirtualHost =
+    builder.Configuration["RabbitMq:VirtualHost"] ?? "/";
+
+var rabbitMqUsername =
+    builder.Configuration["RabbitMq:Username"]
+    ?? throw new InvalidOperationException(
+        "RabbitMq:Username is not configured.");
+
+var rabbitMqPassword =
+    builder.Configuration["RabbitMq:Password"]
+    ?? throw new InvalidOperationException(
+        "RabbitMq:Password is not configured.");
+
+// Register MassTransit
+builder.Services.AddMassTransit(x =>
+{
+    // Configure the EF Core Transactional Outbox
+    x.AddEntityFrameworkOutbox<AppDbContext>(o =>
+    {
+        o.UsePostgres();
+        o.UseBusOutbox();
+    });
+
+    //  Configure RabbitMQ transport
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        cfg.Host(
+            rabbitMqHost,
+            rabbitMqVirtualHost,
+            h =>
+            {
+                h.Username(rabbitMqUsername);
+                h.Password(rabbitMqPassword);
+            });
+    });
+});
 
 var app = builder.Build();
 
@@ -86,12 +170,49 @@ if (app.Environment.IsDevelopment())
 
 // app.UseHttpsRedirection();
 app.UseExceptionHandler();
+app.UseRouting();
 
+app.UseCors("FrontendPolicy");
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapPrometheusScrapingEndpoint();
 
 app.MapControllers();
 app.MapHealthChecks("/health/live");
 app.MapHealthChecks("/health/ready");
+app.MapPost("/dev/test-duplicate-event",
+    async (
+        IPublishEndpoint publishEndpoint,
+        IUnitOfWork unitOfWork) =>
+{
+    var messageId = Guid.NewGuid();
+    var customerId = Guid.NewGuid();
 
+    var message = new CustomerCreated(
+        customerId,
+        "Test",
+        "Customer",
+        "duplicate-test@example.com");
+
+    // First publish
+    await publishEndpoint.Publish(
+        message,
+        context => context.MessageId = messageId);
+
+    // Second publish - same MessageId
+    await publishEndpoint.Publish(
+        message,
+        context => context.MessageId = messageId);
+
+    // Important: Persist Bus Outbox messages
+    await unitOfWork.SaveChangesAsync(
+        CancellationToken.None);
+
+    return Results.Ok(new
+    {
+        MessageId = messageId,
+        CustomerId = customerId,
+        PublishedCount = 2
+    });
+});
 app.Run();

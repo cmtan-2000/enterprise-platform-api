@@ -25,8 +25,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection");
-        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        services.AddPersistence(configuration);
+
+
         var redisConnectionString =
             configuration.GetConnectionString("Redis")
             ?? "localhost:6379";
@@ -37,36 +38,12 @@ public static class DependencyInjection
         services.AddSingleton<ICacheInvalidationPublisher, RedisCacheInvalidationPublisher>();
         services.AddHostedService<RedisCacheInvalidationSubscriber>();
 
-        Console.WriteLine(
-            $"Npgsql Maximum Pool Size = {builder.MaxPoolSize}");
-
-        services.AddDbContext<AppDbContext>((serviceProvider, options) =>
-        {
-            options.UseNpgsql(connectionString);
-
-            options.AddInterceptors(serviceProvider.GetRequiredService<ConcurrencyInterceptor>());
-
-            if (configuration.GetValue<bool>("Database:EnableDetailedLogging"))
-            {
-                options.EnableDetailedErrors();
-                options.EnableSensitiveDataLogging();
-
-                options.LogTo(
-                    Console.WriteLine,
-                    LogLevel.Information);
-            }
-        });
-
-
-        services.AddScoped<ConcurrencyInterceptor>();
-        services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<AppDbContext>());
-
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IIdempotencyRepository, IdempotencyRepository>();
 
         services.AddScoped<ICustomerQueries, CustomerQueries>();
-        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<AppDbContext>());
+
         services.AddScoped<IExternalApiClient, FakeExternalApiClient>();
         services.AddHttpClient<ICustomerApiClient, CustomerApiClient>(
             client =>
@@ -95,6 +72,40 @@ public static class DependencyInjection
             });
 
         services.AddSingleton<ICursorSerializer, CursorSerializer>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString =
+            configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException(
+                "Database connection string is not configured.");
+
+        services.AddScoped<ConcurrencyInterceptor>();
+
+        services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+        {
+            options.UseNpgsql(connectionString);
+
+            options.AddInterceptors(
+                serviceProvider.GetRequiredService<ConcurrencyInterceptor>());
+
+            if (configuration.GetValue<bool>(
+                "Database:EnableDetailedLogging"))
+            {
+                options.EnableDetailedErrors();
+                options.EnableSensitiveDataLogging();
+                options.LogTo(Console.WriteLine, LogLevel.Information);
+            }
+        });
+
+        services.AddScoped<IApplicationDbContext>(
+            provider => provider.GetRequiredService<AppDbContext>());
+
+        services.AddScoped<IUnitOfWork>(
+            provider => provider.GetRequiredService<AppDbContext>());
 
         return services;
     }

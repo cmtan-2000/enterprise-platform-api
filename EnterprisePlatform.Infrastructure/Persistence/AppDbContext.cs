@@ -1,6 +1,7 @@
 using EnterprisePlatform.Application.Abstractions.Persistence;
 using EnterprisePlatform.Application.Exceptions;
 using EnterprisePlatform.Domain.Entities;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -11,6 +12,7 @@ public sealed class AppDbContext : DbContext, IApplicationDbContext, IUnitOfWork
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
     public Guid InstanceId { get; } = Guid.NewGuid();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerWelcomeNotification> CustomerWelcomeNotifications => Set<CustomerWelcomeNotification>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
@@ -56,6 +58,7 @@ public sealed class AppDbContext : DbContext, IApplicationDbContext, IUnitOfWork
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        modelBuilder.AddTransactionalOutboxEntities();
     }
 
     private static bool IsIdempotencyConflict(
