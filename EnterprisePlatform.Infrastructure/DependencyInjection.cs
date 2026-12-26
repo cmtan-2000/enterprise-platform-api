@@ -18,6 +18,9 @@ using Microsoft.Extensions.Http.Resilience;
 using StackExchange.Redis;
 using EnterprisePlatform.Application.Abstractions.Caching;
 using EnterprisePlatform.Infrastructure.Caching;
+using EnterprisePlatform.Application.Abstractions.Auth;
+using EnterprisePlatform.Infrastructure.Security;
+using Microsoft.AspNetCore.Identity;
 
 namespace EnterprisePlatform.Infrastructure;
 
@@ -32,19 +35,29 @@ public static class DependencyInjection
             configuration.GetConnectionString("Redis")
             ?? "localhost:6379";
 
+        services.Configure<JwtSettings>(
+            configuration.GetSection(JwtSettings.SectionName)
+        );
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+
         services.AddSingleton<IConnectionMultiplexer>(_ =>
             ConnectionMultiplexer.Connect(redisConnectionString));
 
         services.AddSingleton<ICacheInvalidationPublisher, RedisCacheInvalidationPublisher>();
+        services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();
         services.AddHostedService<RedisCacheInvalidationSubscriber>();
 
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IIdempotencyRepository, IdempotencyRepository>();
-
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ICustomerQueries, CustomerQueries>();
 
         services.AddScoped<IExternalApiClient, FakeExternalApiClient>();
+        services.AddScoped<IPasswordService, PasswordService>();
+        services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddHttpClient<ICustomerApiClient, CustomerApiClient>(
             client =>
             {

@@ -6,6 +6,5 @@ public sealed class ConflictException : AppException
         string message,
         string code)
         : base(message, code)
-    {
-    }
+    { }
 }

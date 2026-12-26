@@ -11,7 +11,5 @@ namespace EnterprisePlatform.Application.Features.Customers.UpdateCustomer
     string FirstName,
     string LastName,
     string Email,
-    string? PhoneNumber,
-    DateTime DateOfBirth,
     long ExpectedVersion) : IRequest<long>;
 }

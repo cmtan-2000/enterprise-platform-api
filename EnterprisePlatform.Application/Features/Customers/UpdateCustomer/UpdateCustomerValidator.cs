@@ -23,10 +23,6 @@ public sealed class UpdateCustomerValidator
             .EmailAddress()
             .MaximumLength(255);
 
-        RuleFor(x => x.PhoneNumber)
-            .MaximumLength(30)
-            .When(x => x.PhoneNumber is not null);
-
         RuleFor(x => x.ExpectedVersion)
             .GreaterThanOrEqualTo(0);
     }

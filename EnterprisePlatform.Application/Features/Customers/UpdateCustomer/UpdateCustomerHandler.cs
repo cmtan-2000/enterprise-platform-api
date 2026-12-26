@@ -43,7 +43,7 @@ public sealed class UpdateCustomerHandler
 
         _customerRepository.SetExpectedVersion(customer, request.ExpectedVersion);
 
-        customer.UpdateDetails(request.FirstName, request.LastName, request.Email, request.PhoneNumber, request.DateOfBirth);
+        customer.UpdateDetails(request.FirstName, request.LastName, request.Email, customer.PhoneNumber, customer.DateOfBirth);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

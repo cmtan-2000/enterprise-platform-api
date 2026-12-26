@@ -16,6 +16,8 @@ public sealed class AppDbContext : DbContext, IApplicationDbContext, IUnitOfWork
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     IQueryable<Customer> IApplicationDbContext.Customers => Customers;
 

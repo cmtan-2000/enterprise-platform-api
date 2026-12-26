@@ -8,6 +8,7 @@ using EnterprisePlatform.Application.Features.Customers.GetCustomers;
 using EnterprisePlatform.Application.Features.Customers.UpdateCustomer;
 using EnterprisePlatform.Application.Features.Orders.CreateOrder;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterprisePlatform.Api.Controllers
@@ -75,8 +76,6 @@ namespace EnterprisePlatform.Api.Controllers
                     request.FirstName,
                     request.LastName,
                     request.Email,
-                    request.PhoneNumber,
-                    request.DateOfBirth,
                     expectedVersion),
                 cancellationToken);
 
@@ -85,6 +84,7 @@ namespace EnterprisePlatform.Api.Controllers
             return NoContent();
         }
 
+        // [Authorize]
         [HttpGet]
         public async Task<ActionResult<GetCustomersResult>> GetCustomers([FromQuery] GetCustomersQuery query, CancellationToken cancellationToken)
         {

@@ -27,6 +27,9 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             "An exception occurred. TraceId: {TraceId}",
             httpContext.TraceIdentifier);
 
+        // Temporary debugging
+        Console.WriteLine(exception.ToString());
+
         ProblemDetails problemDetails = exception switch
         {
             ValidationException validationException
@@ -55,6 +58,9 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
             BrokenCircuitException
                 => CreateCircuitBreakerProblem(httpContext),
+
+            UnauthorizedAccessException
+                => CreateUnauthorizedProblem(httpContext),
 
             _ => CreateInternalServerError(
                 httpContext)
@@ -166,7 +172,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Status = StatusCodes.Status504GatewayTimeout,
             Title = "Gateway Timeout",
             Type = "https://httpstatuses.com/504",
-            Detail = ex.Message,
+            Detail = "A downstream service did not respond within the expected time.",
             Instance = context.Request.Path,
             Extensions =
             {
@@ -186,10 +192,27 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Detail = "The downstream service is temporarily unavailable. Please try again later.",
             Instance = context.Request.Path,
             Extensions =
+            {
+                ["code"] = "downstream.circuit_open",
+                ["traceId"] = context.TraceIdentifier
+            }
+        };
+    }
+
+    private static ProblemDetails CreateUnauthorizedProblem(HttpContext context)
+    {
+        return new ProblemDetails
         {
-            ["code"] = "downstream.circuit_open",
-            ["traceId"] = context.TraceIdentifier
-        }
+            Status = StatusCodes.Status401Unauthorized,
+            Title = "Unauthorized.",
+            Type = "https://httpstatuses.com/401",
+            Detail = "Invalid email or password.",
+            Instance = context.Request.Path,
+            Extensions =
+            {
+                ["code"] = "authentication.unauthorized",
+                ["traceId"] = context.TraceIdentifier
+            }
         };
     }
 }

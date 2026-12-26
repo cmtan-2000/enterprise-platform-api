@@ -77,6 +77,7 @@ builder.Services.AddStackExchangeRedisCache(options =>      //  Redis + IDistrib
     options.InstanceName = "EnterprisePlatform:";
 });
 builder.Services.AddHybridCache();  //  HybridCache
+var secretKey = builder.Configuration["Jwt:SecretKey"];
 builder.Services
     .AddAuthentication(
         JwtBearerDefaults.AuthenticationScheme)
@@ -97,9 +98,7 @@ builder.Services
                     "Jwt:Audience"],
 
                 IssuerSigningKey = new SymmetricSecurityKey(
-                    Encoding.UTF8.GetBytes(
-                        builder.Configuration[
-                            "Jwt:Key"]!))
+                    Encoding.UTF8.GetBytes(secretKey!))
             };
     });
 
@@ -109,51 +108,94 @@ builder.Services.AddCors(options =>
     options.AddPolicy("FrontendPolicy", policy =>
     {
         policy
-            .WithOrigins("http://localhost:4200")
+            .WithOrigins("http://localhost:4200", "http://localhost:5173")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials()
+            .WithExposedHeaders("ETag");
+
     });
 });
 
-var rabbitMqHost =
-    builder.Configuration["RabbitMq:Host"] ?? "localhost";
+// var rabbitMqHost =
+//     builder.Configuration["RabbitMq:Host"] ?? "localhost";
 
-var rabbitMqVirtualHost =
-    builder.Configuration["RabbitMq:VirtualHost"] ?? "/";
+// var rabbitMqVirtualHost =
+//     builder.Configuration["RabbitMq:VirtualHost"] ?? "/";
 
-var rabbitMqUsername =
-    builder.Configuration["RabbitMq:Username"]
-    ?? throw new InvalidOperationException(
-        "RabbitMq:Username is not configured.");
+// var rabbitMqUsername =
+//     builder.Configuration["RabbitMq:Username"]
+//     ?? throw new InvalidOperationException(
+//         "RabbitMq:Username is not configured.");
 
-var rabbitMqPassword =
-    builder.Configuration["RabbitMq:Password"]
-    ?? throw new InvalidOperationException(
-        "RabbitMq:Password is not configured.");
+// var rabbitMqPassword =
+//     builder.Configuration["RabbitMq:Password"]
+//     ?? throw new InvalidOperationException(
+//         "RabbitMq:Password is not configured.");
 
-// Register MassTransit
-builder.Services.AddMassTransit(x =>
+// // Register MassTransit
+// builder.Services.AddMassTransit(x =>
+// {
+//     // Configure the EF Core Transactional Outbox
+//     x.AddEntityFrameworkOutbox<AppDbContext>(o =>
+//     {
+//         o.UsePostgres();
+//         o.UseBusOutbox();
+//     });
+
+//     //  Configure RabbitMQ transport
+//     x.UsingRabbitMq((context, cfg) =>
+//     {
+//         cfg.Host(
+//             rabbitMqHost,
+//             rabbitMqVirtualHost,
+//             h =>
+//             {
+//                 h.Username(rabbitMqUsername);
+//                 h.Password(rabbitMqPassword);
+//             });
+//     });
+// });
+
+if (!builder.Environment.IsEnvironment("Testing"))
 {
-    // Configure the EF Core Transactional Outbox
-    x.AddEntityFrameworkOutbox<AppDbContext>(o =>
-    {
-        o.UsePostgres();
-        o.UseBusOutbox();
-    });
+    var rabbitMqHost =
+        builder.Configuration["RabbitMq:Host"] ?? "localhost";
 
-    //  Configure RabbitMQ transport
-    x.UsingRabbitMq((context, cfg) =>
+    var rabbitMqVirtualHost =
+        builder.Configuration["RabbitMq:VirtualHost"] ?? "/";
+
+    var rabbitMqUsername =
+        builder.Configuration["RabbitMq:Username"]
+        ?? throw new InvalidOperationException(
+            "RabbitMq:Username is not configured.");
+
+    var rabbitMqPassword =
+        builder.Configuration["RabbitMq:Password"]
+        ?? throw new InvalidOperationException(
+            "RabbitMq:Password is not configured.");
+
+    builder.Services.AddMassTransit(x =>
     {
-        cfg.Host(
-            rabbitMqHost,
-            rabbitMqVirtualHost,
-            h =>
-            {
-                h.Username(rabbitMqUsername);
-                h.Password(rabbitMqPassword);
-            });
+        x.AddEntityFrameworkOutbox<AppDbContext>(o =>
+        {
+            o.UsePostgres();
+            o.UseBusOutbox();
+        });
+
+        x.UsingRabbitMq((context, cfg) =>
+        {
+            cfg.Host(
+                rabbitMqHost,
+                rabbitMqVirtualHost,
+                h =>
+                {
+                    h.Username(rabbitMqUsername);
+                    h.Password(rabbitMqPassword);
+                });
+        });
     });
-});
+}
 
 var app = builder.Build();
 
@@ -180,6 +222,31 @@ app.MapPrometheusScrapingEndpoint();
 app.MapControllers();
 app.MapHealthChecks("/health/live");
 app.MapHealthChecks("/health/ready");
+if (app.Environment.IsEnvironment("Testing"))
+{
+    app.MapGet("/__test/authenticated", (HttpContext context) =>
+    {
+        return Results.Ok(new
+        {
+            UserId = context.User.FindFirst(
+                System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+            Role = context.User.FindFirst(
+                System.Security.Claims.ClaimTypes.Role)?.Value
+        });
+    })
+    .RequireAuthorization();
+
+    app.MapGet("/__test/admin", () =>
+    {
+        return Results.Ok(new
+        {
+            Message = "Admin access granted"
+        });
+    })
+    .RequireAuthorization(policy =>
+        policy.RequireRole("Admin"));
+}
+
 app.MapPost("/dev/test-duplicate-event",
     async (
         IPublishEndpoint publishEndpoint,
@@ -216,3 +283,4 @@ app.MapPost("/dev/test-duplicate-event",
     });
 });
 app.Run();
+public partial class Program { }
