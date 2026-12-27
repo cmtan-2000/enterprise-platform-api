@@ -21,6 +21,8 @@ using EnterprisePlatform.Infrastructure.Caching;
 using EnterprisePlatform.Application.Abstractions.Auth;
 using EnterprisePlatform.Infrastructure.Security;
 using Microsoft.AspNetCore.Identity;
+using EnterprisePlatform.Application.Abstractions.Products;
+using EnterprisePlatform.Infrastructure.Products;
 
 namespace EnterprisePlatform.Infrastructure;
 
@@ -40,6 +42,7 @@ public static class DependencyInjection
         );
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IProductService, ProductService>();
 
         services.AddSingleton<IConnectionMultiplexer>(_ =>
             ConnectionMultiplexer.Connect(redisConnectionString));
@@ -53,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<IIdempotencyRepository, IdempotencyRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<ICustomerQueries, CustomerQueries>();
 
         services.AddScoped<IExternalApiClient, FakeExternalApiClient>();

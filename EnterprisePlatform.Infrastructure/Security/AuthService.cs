@@ -194,8 +194,7 @@ namespace EnterprisePlatform.Infrastructure.Security
 
             if (existingUser)
                 throw new ConflictException(
-                    "Email is already registered.",
-                    HttpStatusCode.Conflict.ToString());
+                    "Email is already registered.");
 
             Console.WriteLine("[REGISTER] Step 2: Hashing password.");
 

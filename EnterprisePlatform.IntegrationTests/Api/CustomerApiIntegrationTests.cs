@@ -249,7 +249,7 @@ public sealed class CustomerApiIntegrationTests : IAsyncLifetime
             response.Headers.GetValues("ETag"));
 
         Assert.NotEqual(originalEtag, newEtag);
-        Assert.Equal("\"1\"", newEtag);
+        Assert.Equal("\"2\"", newEtag);
     }
 
     [Fact]

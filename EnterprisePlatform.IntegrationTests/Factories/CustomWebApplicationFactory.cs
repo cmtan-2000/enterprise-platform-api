@@ -14,6 +14,7 @@ using EnterprisePlatform.IntegrationTests.Fakes;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using EnterprisePlatform.Infrastructure.Persistence;
+using EnterprisePlatform.Infrastructure.Persistence.Interceptors;
 
 namespace EnterprisePlatform.IntegrationTests.Factories;
 
@@ -75,6 +76,26 @@ public sealed class CustomWebApplicationFactory
 
         builder.ConfigureTestServices(services =>
         {
+            // Remove production database registrations.
+            services.RemoveAll<AppDbContext>();
+            services.RemoveAll<DbContextOptions<AppDbContext>>();
+            services.RemoveAll<IApplicationDbContext>();
+            services.RemoveAll<IUnitOfWork>();
+
+            services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+            {
+                options.UseNpgsql(_connectionString);
+
+                options.AddInterceptors(
+                    serviceProvider.GetRequiredService<ConcurrencyInterceptor>());
+            });
+
+            services.AddScoped<IApplicationDbContext>(
+                provider => provider.GetRequiredService<AppDbContext>());
+
+            services.AddScoped<IUnitOfWork>(
+                provider => provider.GetRequiredService<AppDbContext>());
+
             // Prevent Redis connection.
             services.RemoveAll<IConnectionMultiplexer>();
             services.RemoveAll<ICacheInvalidationPublisher>();
